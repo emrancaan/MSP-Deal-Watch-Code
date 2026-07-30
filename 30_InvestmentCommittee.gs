@@ -1,0 +1,2 @@
+/** MSP Deal Watch CRM — Sprint 3 */
+function buildInvestmentCommitteeDecision_(i){const w={acquisitionScore:(+i.acquisitionScore||0)*.35,financialDD:(+i.financialDD||0)*.2,customerDD:(+i.customerDD||0)*.1,technicalDD:(+i.technicalDD||0)*.1,cyberDD:(+i.cyberDD||0)*.1,managementDD:(+i.managementDD||0)*.05,legalDD:(+i.legalDD||0)*.05,vendorDD:(+i.vendorDD||0)*.05};const t=Math.round(Object.values(w).reduce((a,b)=>a+b,0));return{total:t,recommendation:t>=80?'BUY':t>=60?'WATCH':'PASS',weighted:w};}

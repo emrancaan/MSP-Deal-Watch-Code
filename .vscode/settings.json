@@ -1,0 +1,10 @@
+{
+  "files.exclude": {
+    "**/node_modules": true,
+    "**/backups": true
+  },
+  "editor.formatOnSave": true,
+  "files.associations": {
+    "*.gs": "javascript"
+  }
+}

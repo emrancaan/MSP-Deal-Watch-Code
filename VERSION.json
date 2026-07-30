@@ -1,0 +1,9 @@
+{
+  "name": "MSP Deal Watch Unified Sprints 4-5-6",
+  "version": "6.0.0",
+  "requires": "Sprint 3",
+  "safe_defaults": {
+    "auto_send_email": false,
+    "auto_advance_pipeline": false
+  }
+}
