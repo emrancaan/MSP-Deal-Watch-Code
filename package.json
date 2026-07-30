@@ -1,0 +1,20 @@
+{
+  "name": "msp-deal-watch",
+  "version": "2.3.0",
+  "private": true,
+  "description": "Developer toolkit for the MSP Deal Watch Google Apps Script CRM",
+  "scripts": {
+    "status": "clasp status",
+    "pull": "npm run backup && clasp pull",
+    "validate": "node tools/validate-project.js",
+    "backup": "powershell -ExecutionPolicy Bypass -File tools/backup.ps1",
+    "push": "npm run validate && npm run backup && clasp push",
+    "deploy": "npm run push",
+   "open": "clasp open-script",
+    "logs": "clasp tail-logs --watch"
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.0.0",
+    "acorn": "^8.15.0"
+  }
+}
