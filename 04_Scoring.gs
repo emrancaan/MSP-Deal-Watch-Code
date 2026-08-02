@@ -4,23 +4,7 @@
  */
 
 function recalculateAllDealScores() {
-  const sheet = getSheet_(DW.SHEETS.PIPELINE);
-  const values = sheet.getDataRange().getDisplayValues();
-  if (values.length < 2) return;
-
-  const header = headerMap_(values[0]);
-  const scoreCol = header['Score / 10'];
-  if (scoreCol === undefined) return;
-
-  const scores = [];
-
-  for (let i = 1; i < values.length; i++) {
-    scores.push([calculateDealScore_(values[i], header)]);
-  }
-
-  if (scores.length) {
-    sheet.getRange(2, scoreCol + 1, scores.length, 1).setValues(scores);
-  }
+  return recalculateAllDealScores100();
 }
 
 function calculateDealScore_(row, header) {

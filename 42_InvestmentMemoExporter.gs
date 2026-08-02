@@ -8,7 +8,7 @@ function createMemoForSelectedDeal() {
   const url = exportInvestmentMemo_(analysis);
   const map = getHeaderMapS456_(pipeline);
   if (map['Investment Memo URL']) pipeline.getRange(row,map['Investment Memo URL']).setValue(url);
-  SpreadsheetApp.getUi().alert('Investment memo created:\n' + url);
+  notifyS456_('Investment memo created', url);
   return url;
 }
 
@@ -32,13 +32,13 @@ function exportInvestmentMemo_(analysis) {
     memoFolder.addFile(docFile);
     try { DriveApp.getRootFolder().removeFile(docFile); } catch (err) {}
     buildDefaultMemoDocumentS456_(doc, analysis);
-    return doc.getUrl();
+    return docFile.getUrl();
   }
 
   const doc = DocumentApp.openById(docFile.getId());
   replaceMemoPlaceholdersS456_(doc, analysis);
   doc.saveAndClose();
-  return doc.getUrl();
+  return docFile.getUrl();
 }
 
 function replaceMemoPlaceholdersS456_(doc, a) {
@@ -70,7 +70,6 @@ function replaceMemoPlaceholdersS456_(doc, a) {
   Object.keys(replacements).forEach(key => {
     body.replaceText(escapeRegexS456_(key), String(replacements[key]));
   });
-  // doc.saveAndClose();
 }
 
 function buildDefaultMemoDocumentS456_(doc, a) {

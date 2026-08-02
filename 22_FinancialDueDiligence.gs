@@ -1,2 +1,56 @@
-/** MSP Deal Watch CRM — Sprint 3 */
-function analyseFinancialDueDiligence_(i){const r=+i.revenue||0,e=+i.ebitda||0,a=+i.askingPrice||0,g=+i.grossMargin||0,d=+i.debtorDays||0,rg=+i.revenueGrowth||0,eg=+i.ebitdaGrowth||0;let s=100;const f=[];const m=r?e/r*100:0,x=a&&e?a/e:0;if(!r){f.push('Revenue data missing');s-=20}if(!e){f.push('EBITDA data missing');s-=25}if(m&&m<10){f.push('Low EBITDA margin');s-=15}if(g&&g<35){f.push('Low gross margin');s-=10}if(d>60){f.push('High debtor days');s-=10}if(rg<0){f.push('Revenue declining');s-=10}if(eg<0){f.push('EBITDA declining');s-=10}if(x>5){f.push('High EBITDA multiple');s-=10}return{score:Math.max(0,s),risk:riskBand_(s),ebitdaMargin:round2_(m),ebitdaMultiple:round2_(x),findings:f};}
+/** MSP Deal Watch CRM - Sprint 3 */
+
+function analyseFinancialDueDiligence_(input) {
+  const revenue = Number(input.revenue) || 0;
+  const ebitda = Number(input.ebitda) || 0;
+  const askingPrice = Number(input.askingPrice) || 0;
+  const grossMargin = Number(input.grossMargin) || 0;
+  const debtorDays = Number(input.debtorDays) || 0;
+  const revenueGrowth = Number(input.revenueGrowth) || 0;
+  const ebitdaGrowth = Number(input.ebitdaGrowth) || 0;
+  let score = 100;
+  const findings = [];
+  const ebitdaMargin = revenue ? ebitda / revenue * 100 : 0;
+  const ebitdaMultiple = askingPrice && ebitda ? askingPrice / ebitda : 0;
+
+  if (!revenue) {
+    findings.push('Revenue data missing');
+    score -= 20;
+  }
+  if (!ebitda) {
+    findings.push('EBITDA data missing');
+    score -= 25;
+  }
+  if (ebitdaMargin && ebitdaMargin < 10) {
+    findings.push('Low EBITDA margin');
+    score -= 15;
+  }
+  if (grossMargin && grossMargin < 35) {
+    findings.push('Low gross margin');
+    score -= 10;
+  }
+  if (debtorDays > 60) {
+    findings.push('High debtor days');
+    score -= 10;
+  }
+  if (revenueGrowth < 0) {
+    findings.push('Revenue declining');
+    score -= 10;
+  }
+  if (ebitdaGrowth < 0) {
+    findings.push('EBITDA declining');
+    score -= 10;
+  }
+  if (ebitdaMultiple > 5) {
+    findings.push('High EBITDA multiple');
+    score -= 10;
+  }
+
+  return {
+    score: Math.max(0, score),
+    risk: riskBand_(score),
+    ebitdaMargin: round2_(ebitdaMargin),
+    ebitdaMultiple: round2_(ebitdaMultiple),
+    findings
+  };
+}

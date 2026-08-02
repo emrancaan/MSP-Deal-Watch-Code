@@ -1,6 +1,11 @@
 node_modules/
+_dealwatch_backup_*/
 backups/
+backup_original/
+output/
+tmp/
+docs/images/
+.vscode/
+.clasp.json
+.clasprc.json
 *.log
-.clasp.json.bak
-.DS_Store
-Thumbs.db

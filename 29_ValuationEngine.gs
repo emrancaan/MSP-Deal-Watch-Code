@@ -1,2 +1,27 @@
-/** MSP Deal Watch CRM — Sprint 3 */
-function calculateIndicativeValuation_(i){const e=+i.ebitda||0,r=+i.revenue||0,rr=+i.recurringPercent||0,g=+i.growthPercent||0,rs=+i.riskScore||50;let m=3;if(rr>=75)m+=.8;else if(rr>=50)m+=.4;if(g>=15)m+=.5;else if(g>=5)m+=.2;if(rs>=80)m+=.4;else if(rs<50)m-=.5;m=Math.max(2,Math.min(5.5,m));const fair=e?e*m:r*.5;return{targetMultiple:round2_(m),fairValue:Math.round(fair),suggestedOffer:Math.round(fair*.9),maximumPrice:Math.round(fair*1.05),walkAwayPrice:Math.round(fair*1.15)};}
+/** MSP Deal Watch CRM - Sprint 3 */
+
+function calculateIndicativeValuation_(input) {
+  const ebitda = Number(input.ebitda) || 0;
+  const revenue = Number(input.revenue) || 0;
+  const recurringPercent = Number(input.recurringPercent) || 0;
+  const growthPercent = Number(input.growthPercent) || 0;
+  const riskScore = Number(input.riskScore) || 50;
+  let targetMultiple = 3;
+
+  if (recurringPercent >= 75) targetMultiple += 0.8;
+  else if (recurringPercent >= 50) targetMultiple += 0.4;
+  if (growthPercent >= 15) targetMultiple += 0.5;
+  else if (growthPercent >= 5) targetMultiple += 0.2;
+  if (riskScore >= 80) targetMultiple += 0.4;
+  else if (riskScore < 50) targetMultiple -= 0.5;
+
+  targetMultiple = Math.max(2, Math.min(5.5, targetMultiple));
+  const fairValue = ebitda ? ebitda * targetMultiple : revenue * 0.5;
+  return {
+    targetMultiple: round2_(targetMultiple),
+    fairValue: Math.round(fairValue),
+    suggestedOffer: Math.round(fairValue * 0.9),
+    maximumPrice: Math.round(fairValue * 1.05),
+    walkAwayPrice: Math.round(fairValue * 1.15)
+  };
+}

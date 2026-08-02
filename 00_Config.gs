@@ -38,7 +38,8 @@ const DW = Object.freeze({
     HIGH_PRIORITY_SCORE: 9,
     FOLLOW_UP_DAYS: 7,
     GMAIL_LOOKBACK_DAYS: 30,
-    MAX_THREADS_PER_RUN: 100
+    MAX_THREADS_PER_RUN: 100,
+    SIGNATURE_NAME: 'Muhammad Imran'
   }),
   SUPPORTED_ATTACHMENT_TYPES: Object.freeze([
     'application/pdf',

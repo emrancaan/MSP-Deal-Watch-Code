@@ -1,2 +1,35 @@
-/** MSP Deal Watch CRM — Sprint 3 */
-function analyseVendorDependencies_(i){let s=100;const f=[];const v=i.vendors||[],p=+i.topVendorPercent||0;if(!v.length){s-=20;f.push('Vendor list missing')}if(p>=60){s-=30;f.push('High dependency on one vendor')}else if(p>=40){s-=15;f.push('Moderate vendor concentration')}const strategic=v.filter(x=>/Microsoft|Cisco|Fortinet|Palo Alto|Datto|Kaseya|ConnectWise|NinjaOne|HaloPSA/i.test(x));if(!strategic.length){s-=10;f.push('No strategic MSP vendors detected')}return{score:Math.max(0,s),risk:riskBand_(s),strategicVendors:strategic,findings:f};}
+/** MSP Deal Watch CRM - Sprint 3 */
+
+function analyseVendorDependencies_(input) {
+  let score = 100;
+  const findings = [];
+  const vendors = input.vendors || [];
+  const topVendorPercent = Number(input.topVendorPercent) || 0;
+
+  if (!vendors.length) {
+    score -= 20;
+    findings.push('Vendor list missing');
+  }
+  if (topVendorPercent >= 60) {
+    score -= 30;
+    findings.push('High dependency on one vendor');
+  } else if (topVendorPercent >= 40) {
+    score -= 15;
+    findings.push('Moderate vendor concentration');
+  }
+
+  const strategicVendors = vendors.filter(name =>
+    /Microsoft|Cisco|Fortinet|Palo Alto|Datto|Kaseya|ConnectWise|NinjaOne|HaloPSA/i.test(name)
+  );
+  if (!strategicVendors.length) {
+    score -= 10;
+    findings.push('No strategic MSP vendors detected');
+  }
+
+  return {
+    score: Math.max(0, score),
+    risk: riskBand_(score),
+    strategicVendors,
+    findings
+  };
+}

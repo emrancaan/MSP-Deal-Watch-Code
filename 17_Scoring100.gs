@@ -59,10 +59,21 @@ function recalculateAllDealScores100() {
 
   const headers = values[0];
   const header = headerMap_(headers);
+  const scoreHeaders = [
+    'Score / 10', 'Score / 100', 'Financial Score', 'Strategic Score',
+    'Recurring Score', 'Growth Score', 'Structure Score', 'Risk Score'
+  ];
+  const outputs = {};
+  scoreHeaders.forEach(name => outputs[name] = []);
 
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
-    if (!row.some(Boolean)) continue;
+    if (!row.some(Boolean)) {
+      scoreHeaders.forEach(name => outputs[name].push([
+        header[name] === undefined ? '' : row[header[name]]
+      ]));
+      continue;
+    }
 
     const deal = normalizeDeal_({
       company: valueByHeader_(row, header, 'Company / Opportunity'),
@@ -80,17 +91,20 @@ function recalculateAllDealScores100() {
     });
 
     const score = scoreDeal100_(deal);
-    const rowNumber = i + 1;
-
-    setScoreCell_(sheet, headers, rowNumber, 'Score / 10', Math.round(score.total) / 10);
-    setScoreCell_(sheet, headers, rowNumber, 'Score / 100', score.total);
-    setScoreCell_(sheet, headers, rowNumber, 'Financial Score', score.financial);
-    setScoreCell_(sheet, headers, rowNumber, 'Strategic Score', score.strategic);
-    setScoreCell_(sheet, headers, rowNumber, 'Recurring Score', score.recurring);
-    setScoreCell_(sheet, headers, rowNumber, 'Growth Score', score.growth);
-    setScoreCell_(sheet, headers, rowNumber, 'Structure Score', score.structure);
-    setScoreCell_(sheet, headers, rowNumber, 'Risk Score', score.risk);
+    outputs['Score / 10'].push([Math.round(score.total) / 10]);
+    outputs['Score / 100'].push([score.total]);
+    outputs['Financial Score'].push([score.financial]);
+    outputs['Strategic Score'].push([score.strategic]);
+    outputs['Recurring Score'].push([score.recurring]);
+    outputs['Growth Score'].push([score.growth]);
+    outputs['Structure Score'].push([score.structure]);
+    outputs['Risk Score'].push([score.risk]);
   }
+
+  scoreHeaders.forEach(name => {
+    if (header[name] === undefined) return;
+    sheet.getRange(2, header[name] + 1, outputs[name].length, 1).setValues(outputs[name]);
+  });
 }
 
 function setScoreCell_(sheet, headers, rowNumber, name, value) {

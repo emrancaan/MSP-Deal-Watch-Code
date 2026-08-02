@@ -1,7 +1,7 @@
 /** Writes analysis results to the pipeline and history sheet. */
 
 function saveAnalysisS456_(sheet, rowNumber, analysis) {
-  const map = getHeaderMapS456_(sheet);
+  const headerMap = getHeaderMapS456_(sheet);
   const values = {
     'Financial DD Score': analysis.financial.score,
     'Customer DD Score': analysis.customer.score,
@@ -17,26 +17,40 @@ function saveAnalysisS456_(sheet, rowNumber, analysis) {
     'Maximum Price': analysis.valuation.maximumPrice,
     'Walk-Away Price': analysis.valuation.walkAwayPrice,
     'DD Completion %': analysis.ddCompletion / 100,
-    'Missing Documents': analysis.missing.map(x => x.item).join('; '),
+    'Missing Documents': analysis.missing.map(item => item.item).join('; '),
     'Last Analysed': analysis.analysedAt,
     'Analysis Version': analysis.version
   };
+  const headers = Object.keys(values);
+  requireHeadersS456_(headerMap, headers, 'Deal Pipeline analysis columns');
 
-  Object.keys(values).forEach(header => {
-    if (map[header]) sheet.getRange(rowNumber, map[header]).setValue(values[header]);
+  const rowRange = sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn());
+  const row = rowRange.getValues()[0];
+  headers.forEach(header => {
+    row[headerMap[header] - 1] = values[header];
   });
+  rowRange.setValues([row]);
 
-  ['Fair Value','Suggested Offer','Maximum Price','Walk-Away Price'].forEach(header => {
-    if (map[header]) sheet.getRange(rowNumber, map[header]).setNumberFormat('£#,##0');
-  });
-  if (map['DD Completion %']) {
-    sheet.getRange(rowNumber, map['DD Completion %']).setNumberFormat('0%');
+  const currencyColumns = [
+    'Fair Value', 'Suggested Offer', 'Maximum Price', 'Walk-Away Price'
+  ].map(header => headerMap[header]);
+  const currencyColumnsAreContiguous = currencyColumns.every(
+    (column, index) => column === currencyColumns[0] + index
+  );
+  if (currencyColumnsAreContiguous) {
+    sheet.getRange(rowNumber, currencyColumns[0], 1, currencyColumns.length)
+      .setNumberFormat('£#,##0');
+  } else {
+    currencyColumns.forEach(column =>
+      sheet.getRange(rowNumber, column).setNumberFormat('£#,##0')
+    );
   }
+  sheet.getRange(rowNumber, headerMap['DD Completion %']).setNumberFormat('0%');
 }
 
 function appendDealAnalysisS456_(analysis) {
   const sheet = getOrCreateSheetS456_('Deal Analysis');
-  const h = getHeaderMapS456_(sheet);
+  const headerMap = getHeaderMapS456_(sheet);
   const row = new Array(sheet.getLastColumn()).fill('');
   const values = {
     'Date Analysed': analysis.analysedAt,
@@ -60,6 +74,10 @@ function appendDealAnalysisS456_(analysis) {
     'Key Risks': analysis.keyRisks.join('; '),
     'Analysis Version': analysis.version
   };
-  Object.keys(values).forEach(k => { if (h[k]) row[h[k]-1] = values[k]; });
+
+  requireHeadersS456_(headerMap, Object.keys(values), 'Deal Analysis');
+  Object.keys(values).forEach(header => {
+    row[headerMap[header] - 1] = values[header];
+  });
   sheet.appendRow(row);
 }

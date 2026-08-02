@@ -8,11 +8,11 @@ function createS456Backup() {
   const copy = DriveApp.getFileById(ss.getId())
     .makeCopy(`${ss.getName()} Backup ${stamp}`, backupFolder);
   logS456_('createS456Backup', 'INFO', '', 'Backup created', copy.getUrl());
-  SpreadsheetApp.getUi().alert('Backup created:\n' + copy.getUrl());
+  notifyS456_('Backup created', copy.getUrl());
   return copy.getUrl();
 }
 
 function uninstallS456TriggersOnly() {
   removeS456Triggers_();
-  SpreadsheetApp.getUi().alert('Sprint 4–6 scheduled triggers removed.');
+  notifyS456_('MSP Deal Watch', 'Sprint 4-6 scheduled triggers removed.');
 }

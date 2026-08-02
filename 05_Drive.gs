@@ -23,30 +23,19 @@ function saveSupportedAttachments_(message, match, cfg) {
 
   if (!attachments.length) return [];
 
-  const root = ensureRootFolder_();
-  const dealFolder = getOrCreateDealFolder_(
-    root,
-    match.company || `Unmatched - ${Utilities.formatDate(message.getDate(), DW.TZ, 'yyyy-MM-dd')}`
-  );
-
   return attachments
     .filter(attachment =>
       DW.SUPPORTED_ATTACHMENT_TYPES.includes(attachment.getContentType())
     )
-    .map(attachment => {
-      const safeName = sanitizeFilename_(attachment.getName() || 'attachment');
-      const existing = dealFolder.getFilesByName(safeName);
-      const file = existing.hasNext()
-        ? existing.next()
-        : dealFolder.createFile(attachment.copyBlob().setName(safeName));
-
-      return {
-        name: file.getName(),
-        url: file.getUrl(),
-        mimeType: file.getMimeType(),
-        id: file.getId()
-      };
-    });
+    .map((attachment, index) => processDueDiligenceAttachment_(
+      message,
+      attachment,
+      {
+        company: match.company || `Unmatched - ${Utilities.formatDate(message.getDate(), DW.TZ, 'yyyy-MM-dd')}`,
+        reference: match.ref || ''
+      },
+      index
+    ));
 }
 
 function sanitizeFilename_(value) {

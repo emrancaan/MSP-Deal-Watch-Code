@@ -1,2 +1,43 @@
-/** MSP Deal Watch CRM — Sprint 3 */
-function analyseCustomerDueDiligence_(i){let s=100;const f=[];const c=+i.customerCount||0,t=+i.topCustomerPercent||0,t5=+i.topFivePercent||0,ch=+i.churnPercent||0,rr=+i.recurringPercent||0;if(!c){f.push('Customer count missing');s-=15}else if(c<20){f.push('Small customer base');s-=15}if(t>=20){f.push('High single-customer concentration');s-=25}else if(t>=10){f.push('Moderate single-customer concentration');s-=10}if(t5>=50){f.push('High top-five concentration');s-=15}if(ch>=15){f.push('High churn');s-=20}else if(ch>=8){f.push('Moderate churn');s-=10}if(rr<50){f.push('Recurring revenue below preferred level');s-=15}return{score:Math.max(0,s),risk:riskBand_(s),findings:f};}
+/** MSP Deal Watch CRM - Sprint 3 */
+
+function analyseCustomerDueDiligence_(input) {
+  let score = 100;
+  const findings = [];
+  const customerCount = Number(input.customerCount) || 0;
+  const topCustomerPercent = Number(input.topCustomerPercent) || 0;
+  const topFivePercent = Number(input.topFivePercent) || 0;
+  const churnPercent = Number(input.churnPercent) || 0;
+  const recurringPercent = Number(input.recurringPercent) || 0;
+
+  if (!customerCount) {
+    findings.push('Customer count missing');
+    score -= 15;
+  } else if (customerCount < 20) {
+    findings.push('Small customer base');
+    score -= 15;
+  }
+  if (topCustomerPercent >= 20) {
+    findings.push('High single-customer concentration');
+    score -= 25;
+  } else if (topCustomerPercent >= 10) {
+    findings.push('Moderate single-customer concentration');
+    score -= 10;
+  }
+  if (topFivePercent >= 50) {
+    findings.push('High top-five concentration');
+    score -= 15;
+  }
+  if (churnPercent >= 15) {
+    findings.push('High churn');
+    score -= 20;
+  } else if (churnPercent >= 8) {
+    findings.push('Moderate churn');
+    score -= 10;
+  }
+  if (recurringPercent < 50) {
+    findings.push('Recurring revenue below preferred level');
+    score -= 15;
+  }
+
+  return { score: Math.max(0, score), risk: riskBand_(score), findings };
+}

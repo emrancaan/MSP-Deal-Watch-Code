@@ -9,15 +9,44 @@ function analyseSelectedDeal() {
 
 function analyseAllDeals() {
   const sheet = getOrCreatePipelineSheetS456_();
+  const properties = PropertiesService.getDocumentProperties();
+  const savedRow = Number(properties.getProperty('DW_S456_ANALYSIS_NEXT_ROW') || 2);
+  const startRow = Math.max(2, Math.min(savedRow, Math.max(sheet.getLastRow(), 2)));
+  const deadline = Date.now() + 270000;
   const results = [];
-  for (let row = 2; row <= sheet.getLastRow(); row++) {
+  for (let row = startRow; row <= sheet.getLastRow(); row++) {
     try {
       results.push(analysePipelineRowS456_(sheet, row));
     } catch (err) {
       logS456_('analyseAllDeals', 'ERROR', '', err.message, err.stack);
     }
+
+    if (Date.now() >= deadline && row < sheet.getLastRow()) {
+      properties.setProperty('DW_S456_ANALYSIS_NEXT_ROW', String(row + 1));
+      scheduleAnalysisContinuationS456_();
+      return results;
+    }
   }
+  properties.deleteProperty('DW_S456_ANALYSIS_NEXT_ROW');
   return results;
+}
+
+function continueScheduledDealAnalysisS456() {
+  ScriptApp.getProjectTriggers().forEach(trigger => {
+    if (trigger.getHandlerFunction() === 'continueScheduledDealAnalysisS456') {
+      ScriptApp.deleteTrigger(trigger);
+    }
+  });
+  return runScheduledDealAnalysis();
+}
+
+function scheduleAnalysisContinuationS456_() {
+  const handler = 'continueScheduledDealAnalysisS456';
+  const exists = ScriptApp.getProjectTriggers()
+    .some(trigger => trigger.getHandlerFunction() === handler);
+  if (!exists) {
+    ScriptApp.newTrigger(handler).timeBased().after(60000).create();
+  }
 }
 
 function runScheduledDealAnalysis() {
@@ -28,6 +57,8 @@ function runScheduledDealAnalysis() {
 }
 
 function analysePipelineRowS456_(sheet, rowNumber) {
+  checkSprint3DependenciesS456_();
+
   const headers = sheet.getRange(1,1,1,sheet.getLastColumn()).getValues()[0].map(String);
   const row = sheet.getRange(rowNumber,1,1,sheet.getLastColumn()).getValues()[0];
   const deal = rowToObjectS456_(headers, row);
@@ -37,14 +68,23 @@ function analysePipelineRowS456_(sheet, rowNumber) {
     throw new Error(`Row ${rowNumber} has no company or reference.`);
   }
 
-  ensureChecklistForDeal_(identity);
+  const checklistSummary = ensureChecklistForDeal_(identity);
 
-  const acquisitionScore = parseNumberS456_(deal['Score /100'] || deal['Score / 100']);
-  const revenue = parseNumberS456_(deal['Turnover'] || deal['Revenue']);
-  const ebitda = parseNumberS456_(deal['EBITDA']);
-  const askingPrice = parseNumberS456_(deal['Asking Price']);
-  const recurringPercent = normalizePercentS456_(deal['Recurring Revenue %'] || deal['Recurring %']);
-  const growthPercent = normalizePercentS456_(deal['Growth %'] || deal['Revenue Growth %']);
+  const required = requirePipelineFieldsS456_(deal, [
+    'score100', 'revenue', 'ebitda', 'recurringPercent'
+  ]);
+  const acquisitionScore = parseNumberS456_(required.score100);
+  const revenue = parseNumberS456_(required.revenue);
+  const ebitda = parseNumberS456_(required.ebitda);
+  const askingPrice = parseNumberS456_(getPipelineFieldS456_(deal, 'askingPrice'));
+  const recurringPercent = normalizePercentS456_(required.recurringPercent);
+  const growthPercent = normalizePercentS456_(getPipelineFieldS456_(deal, 'growthPercent'));
+
+  if (recurringPercent < 0 || recurringPercent > 100) {
+    throw new Error(
+      `Analysis stopped because recurring revenue is not a valid percentage: ${required.recurringPercent}`
+    );
+  }
 
   const financial = analyseFinancialDueDiligence_({
     revenue, ebitda, askingPrice,
@@ -130,8 +170,8 @@ function analysePipelineRowS456_(sheet, rowNumber) {
     legalDD: legal.score
   });
 
-  const missing = buildMissingDocumentsChecklist_(identity);
-  const ddCompletion = calculateDDCompletionS456_(identity);
+  const missing = checklistSummary.missing;
+  const ddCompletion = checklistSummary.completion;
   const keyRisks = collectKeyRisksS456_([
     financial, customer, technical, management, vendor
   ], cyber, legal);

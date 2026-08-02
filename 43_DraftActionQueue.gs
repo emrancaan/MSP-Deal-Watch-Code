@@ -15,7 +15,7 @@ function queueMissingDocumentsDraft_(analysis, recipient) {
     'Please also confirm whether any listed item is unavailable or not applicable.',
     '',
     'Kind regards,',
-    'Muhammad Imran'
+    String(getSettingS456_('Email Signature Name', DW.DEFAULTS.SIGNATURE_NAME))
   ].join('\n');
 
   return queueDraftActionS456_({
@@ -29,7 +29,7 @@ function queueMissingDocumentsDraft_(analysis, recipient) {
 }
 
 function queueDraftActionS456_(draft) {
-  const sheet = getOrCreateSheetS456_('Draft Queue');
+  const sheet = getOrCreateSheetS456_(getS456SheetNames_().ACTION_QUEUE);
   const h = getHeaderMapS456_(sheet);
   const row = new Array(sheet.getLastColumn()).fill('');
   const values = {
@@ -53,7 +53,7 @@ function processApprovedDraftQueue() {
     throw new Error('Set "Create Gmail Drafts" to TRUE in Settings before processing.');
   }
 
-  const sheet = getOrCreateSheetS456_('Draft Queue');
+  const sheet = getOrCreateSheetS456_(getS456SheetNames_().ACTION_QUEUE);
   if (sheet.getLastRow() < 2) return [];
   const h = getHeaderMapS456_(sheet);
   const rows = sheet.getRange(2,1,sheet.getLastRow()-1,sheet.getLastColumn()).getValues();

@@ -8,18 +8,19 @@ function installSprints456() {
   lock.waitLock(30000);
   try {
     installS456Sheets_();
+    migrateLegacyS456Data_();
     installS456Settings_();
     installS456PipelineColumns_();
     installS456Validations_();
+    installDocumentationHelpSheetS456_();
     installS456DriveFolders_();
     installS456Triggers_();
     installS456Menu_();
     setS456Version_('6.0.0');
     SpreadsheetApp.flush();
-    SpreadsheetApp.getUi().alert(
+    notifyS456_(
       'MSP Deal Watch',
-      'Sprints 4, 5 and 6 installed successfully.',
-      SpreadsheetApp.getUi().ButtonSet.OK
+      'Sprints 4, 5 and 6 installed successfully.'
     );
   } finally {
     lock.releaseLock();
@@ -37,7 +38,7 @@ function installS456Sheets_() {
 }
 
 function installS456Settings_() {
-  const sheet = getOrCreateSheetS456_('Settings');
+  const sheet = getOrCreateSheetS456_(getS456SheetNames_().SETTINGS);
   ensureHeadersS456_(sheet, ['Setting', 'Value', 'Description']);
 
   const defaults = [
@@ -53,6 +54,10 @@ function installS456Settings_() {
     ['Create Gmail Drafts', 'FALSE', 'Create Gmail drafts after approval; never send']
   ];
 
+  defaults.push(getS456DefaultSettings_().find(row => row[0] === 'Email Signature Name'));
+  defaults.push(getS456DefaultSettings_().find(row => row[0] === 'User Manual URL'));
+  defaults.push(getS456DefaultSettings_().find(row => row[0] === 'Administrator Guide URL'));
+
   const existing = new Set(
     sheet.getLastRow() > 1
       ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues().flat().map(String)
@@ -62,6 +67,85 @@ function installS456Settings_() {
   defaults.forEach(row => {
     if (!existing.has(row[0])) sheet.appendRow(row);
   });
+}
+
+function migrateLegacyS456Data_() {
+  migrateLegacyS456Settings_();
+  migrateLegacyS456Drafts_();
+}
+
+function migrateLegacyS456Settings_() {
+  const ss = SpreadsheetApp.getActive();
+  const source = ss.getSheetByName(DW.SHEETS.SETTINGS);
+  const targetName = getS456SheetNames_().SETTINGS;
+  if (!source || source.getName() === targetName) return;
+
+  const target = getOrCreateSheetS456_(targetName);
+  ensureHeadersS456_(target, ['Setting', 'Value', 'Description']);
+  const knownSettings = new Set(getS456DefaultSettings_().map(row => row[0]));
+  const existing = new Set(
+    target.getLastRow() > 1
+      ? target.getRange(2, 1, target.getLastRow() - 1, 1).getValues().flat().map(String)
+      : []
+  );
+  const rows = source.getDataRange().getValues()
+    .filter(row => knownSettings.has(String(row[0] || '').trim()))
+    .filter(row => !existing.has(String(row[0] || '').trim()))
+    .map(row => [row[0], row[1], row[2] || '']);
+
+  if (rows.length) {
+    target.getRange(target.getLastRow() + 1, 1, rows.length, 3).setValues(rows);
+  }
+}
+
+function migrateLegacyS456Drafts_() {
+  const ss = SpreadsheetApp.getActive();
+  const source = ss.getSheetByName(DW.SHEETS.DRAFTS);
+  const targetName = getS456SheetNames_().ACTION_QUEUE;
+  if (!source || source.getName() === targetName || source.getLastRow() < 2) return;
+
+  const sourceValues = source.getDataRange().getValues();
+  const sourceHeaders = sourceValues[0].map(String);
+  const sourceMap = {};
+  sourceHeaders.forEach((header, index) => {
+    if (header) sourceMap[header] = index;
+  });
+  if (sourceMap['Draft Type'] === undefined && sourceMap['Status'] === undefined) return;
+
+  const target = getOrCreateSheetS456_(targetName);
+  const targetHeaders = target.getRange(1, 1, 1, target.getLastColumn()).getValues()[0].map(String);
+  const existingRows = target.getLastRow() > 1
+    ? target.getRange(2, 1, target.getLastRow() - 1, target.getLastColumn()).getValues()
+    : [];
+  const existingKeys = new Set(existingRows.map(row => buildS456DraftMigrationKey_(targetHeaders, row)));
+  const rows = [];
+
+  sourceValues.slice(1).forEach(sourceRow => {
+    const draftType = sourceMap['Draft Type'] === undefined ? '' : sourceRow[sourceMap['Draft Type']];
+    const status = sourceMap['Status'] === undefined ? '' : sourceRow[sourceMap['Status']];
+    if (!draftType && !status) return;
+
+    const targetRow = targetHeaders.map(header =>
+      sourceMap[header] === undefined ? '' : sourceRow[sourceMap[header]]
+    );
+    const key = buildS456DraftMigrationKey_(targetHeaders, targetRow);
+    if (existingKeys.has(key)) return;
+    existingKeys.add(key);
+    rows.push(targetRow);
+  });
+
+  if (rows.length) {
+    target.getRange(target.getLastRow() + 1, 1, rows.length, targetHeaders.length).setValues(rows);
+  }
+}
+
+function buildS456DraftMigrationKey_(headers, row) {
+  return ['Date Created', 'Reference', 'Subject', 'Draft Body']
+    .map(header => {
+      const index = headers.indexOf(header);
+      return index < 0 ? '' : String(row[index] || '');
+    })
+    .join('|');
 }
 
 function installS456PipelineColumns_() {
@@ -90,7 +174,7 @@ function installS456PipelineColumns_() {
 }
 
 function installS456Validations_() {
-  const queue = getOrCreateSheetS456_('Draft Queue');
+  const queue = getOrCreateSheetS456_(getS456SheetNames_().ACTION_QUEUE);
   const headers = getHeaderMapS456_(queue);
 
   setColumnValidationS456_(queue, headers['Status'], [
@@ -145,7 +229,11 @@ function installS456Triggers_() {
 }
 
 function removeS456Triggers_() {
-  const names = new Set(['runScheduledDealAnalysis', 'refreshDealDecisionDashboard']);
+  const names = new Set([
+    'runScheduledDealAnalysis',
+    'continueScheduledDealAnalysisS456',
+    'refreshDealDecisionDashboard'
+  ]);
   ScriptApp.getProjectTriggers().forEach(trigger => {
     if (names.has(trigger.getHandlerFunction())) ScriptApp.deleteTrigger(trigger);
   });
@@ -165,12 +253,9 @@ function installS456Menu_() {
       .addSeparator()
       .addItem('Run Health Check', 'runS456HealthCheck')
       .addItem('Create Backup', 'createS456Backup')
+      .addSubMenu(createDocumentationMenuS456_())
       .addToUi();
   } catch (err) {
     console.log('Menu installation skipped: ' + err.message);
   }
-}
-
-function onOpenS456() {
-  installS456Menu_();
 }
