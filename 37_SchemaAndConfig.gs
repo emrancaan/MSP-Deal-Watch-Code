@@ -1,6 +1,32 @@
 /** Shared schema, configuration and sheet helpers. */
 
+function getS456SheetNames_() {
+  return {
+    SETTINGS: 'S456 Settings',
+    ACTION_QUEUE: 'Action Queue'
+  };
+}
+
+function getS456DefaultSettings_() {
+  return [
+    ['S456 Version', '6.0.0', 'Installed release version'],
+    ['Root Folder Name', 'MSP Deal Watch Documents', 'Google Drive root folder'],
+    ['Investment Memo Template ID', '', 'Google Doc template file ID'],
+    ['Enable Scheduled Analysis', 'TRUE', 'Run automated opportunity analysis'],
+    ['Enable Draft Queue', 'TRUE', 'Create drafts for review; never auto-send'],
+    ['Analysis Hour', '7', 'Daily analysis hour, 0-23'],
+    ['Dashboard Refresh Hour', '8', 'Daily dashboard refresh hour, 0-23'],
+    ['Default Currency', 'GBP', 'Reporting currency'],
+    ['Auto Advance Pipeline', 'FALSE', 'Advance stages only when explicitly enabled'],
+    ['Create Gmail Drafts', 'FALSE', 'Create Gmail drafts after approval; never send'],
+    ['User Manual URL', '', 'Optional Drive or PDF link shown in the HELP sheet'],
+    ['Administrator Guide URL', '', 'Optional Drive or PDF link shown in the HELP sheet'],
+    ['Email Signature Name', 'Muhammad Imran', 'Name appended to generated drafts']
+  ];
+}
+
 function getS456SheetDefinitions_() {
+  const names = getS456SheetNames_();
   return {
     'DD Checklist': [
       'Date Created','Company','Reference','Category','Document / Check',
@@ -13,7 +39,7 @@ function getS456SheetDefinitions_() {
       'Recommendation','Fair Value','Suggested Offer','Maximum Price',
       'Walk-Away Price','DD Completion %','Key Risks','Analysis Version'
     ],
-    'Draft Queue': [
+    [names.ACTION_QUEUE]: [
       'Date Created','Company','Reference','Draft Type','Recipient',
       'Subject','Draft Body','Status','Approved By','Gmail Draft ID',
       'Sent Date','Notes'
@@ -77,6 +103,15 @@ function getHeaderMapS456_(sheet) {
   return map;
 }
 
+function requireHeadersS456_(headerMap, requiredHeaders, context) {
+  const missing = requiredHeaders.filter(header => !headerMap[header]);
+  if (missing.length) {
+    throw new Error(
+      `${context || 'Sheet'} is missing required headers: ${missing.join(', ')}`
+    );
+  }
+}
+
 function setColumnValidationS456_(sheet, column, values) {
   if (!column) return;
   const rule = SpreadsheetApp.newDataValidation()
@@ -89,7 +124,7 @@ function setColumnValidationS456_(sheet, column, values) {
 }
 
 function getSettingS456_(name, fallback) {
-  const sheet = SpreadsheetApp.getActive().getSheetByName('Settings');
+  const sheet = SpreadsheetApp.getActive().getSheetByName(getS456SheetNames_().SETTINGS);
   if (!sheet || sheet.getLastRow() < 2) return fallback;
   const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
   const row = values.find(r => String(r[0]).trim() === name);
@@ -97,7 +132,7 @@ function getSettingS456_(name, fallback) {
 }
 
 function setSettingS456_(name, value) {
-  const sheet = getOrCreateSheetS456_('Settings');
+  const sheet = getOrCreateSheetS456_(getS456SheetNames_().SETTINGS);
   ensureHeadersS456_(sheet, ['Setting','Value','Description']);
   const values = sheet.getLastRow() > 1
     ? sheet.getRange(2,1,sheet.getLastRow()-1,1).getValues().flat()
@@ -115,10 +150,51 @@ function setS456Version_(version) {
 
 function getPipelineIdentityS456_(rowObject) {
   return {
-    company: rowObject['Company / Opportunity'] || rowObject['Company'] || '',
-    reference: rowObject['Reference'] || rowObject['Pipeline Ref'] || '',
-    broker: rowObject['Broker'] || ''
+    company: getPipelineFieldS456_(rowObject, 'company'),
+    reference: getPipelineFieldS456_(rowObject, 'reference'),
+    broker: getPipelineFieldS456_(rowObject, 'broker')
   };
+}
+
+function getPipelineFieldS456_(rowObject, field) {
+  const aliases = {
+    company: ['Company / Opportunity', 'Company'],
+    reference: ['Reference', 'Pipeline Ref', 'Listing Ref / URL'],
+    broker: ['Broker', 'Broker / Contact'],
+    score100: ['Score / 100', 'Score /100'],
+    revenue: ['Turnover', 'Revenue'],
+    ebitda: ['EBITDA / SDE', 'EBITDA'],
+    askingPrice: ['Asking Price'],
+    recurringPercent: ['Recurring Revenue / MRR', 'Recurring Revenue %', 'Recurring %'],
+    growthPercent: ['Growth %', 'Revenue Growth %']
+  };
+  const headers = aliases[field] || [field];
+
+  for (const header of headers) {
+    if (!Object.prototype.hasOwnProperty.call(rowObject, header)) continue;
+    const value = rowObject[header];
+    if (value !== '' && value !== null && value !== undefined) return value;
+  }
+  return '';
+}
+
+function requirePipelineFieldsS456_(rowObject, fields) {
+  const values = {};
+  const missing = [];
+
+  fields.forEach(field => {
+    const value = getPipelineFieldS456_(rowObject, field);
+    values[field] = value;
+    if (value === '' || value === null || value === undefined) missing.push(field);
+  });
+
+  if (missing.length) {
+    throw new Error(
+      'Analysis stopped because required pipeline data is missing: ' + missing.join(', ') +
+      '. No valuation has been written.'
+    );
+  }
+  return values;
 }
 
 function rowToObjectS456_(headers, row) {

@@ -65,7 +65,7 @@ function buildDraftSuggestion_(match, message, classification) {
     getSettings_().ownerOperatorParagraph,
     '',
     'Kind regards,',
-    'Muhammad Imran'
+    getSettings_().emailSignatureName
   ].join('\n');
 }
 

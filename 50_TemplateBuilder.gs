@@ -47,6 +47,7 @@ function createStandardInvestmentMemoTemplate() {
 
   doc.saveAndClose();
   setSettingS456_('Investment Memo Template ID', doc.getId());
-  SpreadsheetApp.getUi().alert('Template created and configured:\n' + doc.getUrl());
-  return doc.getUrl();
+  const docFile = DriveApp.getFileById(doc.getId());
+  notifyS456_('Template created and configured', docFile.getUrl());
+  return docFile.getUrl();
 }

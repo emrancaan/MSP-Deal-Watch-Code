@@ -1,34 +1,57 @@
-# MSP Deal Watch CRM Version 2 — Modular Build
+# MSP Deal Watch CRM
 
-This package contains the tested Version 2 script reorganised into Google Apps Script modules. Behaviour and public function names have been preserved.
+Google Apps Script CRM for broker-email ingestion, opportunity scoring, due diligence, valuation, decision support, and approval-only Gmail drafts.
 
-## Install over the existing clasp project
+For day-to-day operation, see the [simplified user manual](USER_MANUAL.md).
 
-1. Make a Git checkpoint: `git add .; git commit -m "Before modular refactor"`
-2. Copy all `.gs` files and `appsscript.json` from this package into the clasp project folder.
-3. Remove the old monolithic `DealWatchV2.js`, `DealWatchV2.gs`, or `MSP_Deal_Watch_CRM_V2.gs` so functions are not duplicated.
-4. Run `clasp status`, then `clasp push`.
-5. Refresh the spreadsheet.
+## Safety defaults
 
-## Tests, in order
+- The project never sends email automatically.
+- Gmail draft creation requires `Create Gmail Drafts = TRUE` in `S456 Settings`.
+- Pipeline stage automation requires `Auto Advance Pipeline = TRUE`.
+- Test changes against a copied spreadsheet before enabling either option.
 
-1. `recalculateAllDealScores`
-2. `refreshDealWatchDashboard`
-3. `flagPossibleDuplicates`
-4. `syncDealWatchGmail`
+## Project layout
 
-Do not rerun `installDealWatchAutomationV2` unless the scheduled trigger must be rebuilt. Existing Apps Script triggers belong to the project and normally remain after a push.
+- `00`-`09`: Version 2 core CRM.
+- `10`-`19`: broker ingestion and canonical 100-point scoring.
+- `20`-`35`: due-diligence and valuation engines.
+- `36`-`52`: unified workflow, installer, dashboards, queues, health checks, and public commands.
 
-## Modules
+The superseded Sprint 3 offer, negotiation, and text-memo builders are retained under `docs/history/legacy-code/` and excluded from deployment.
 
-- `00_Config.gs`: constants and sheet configuration
-- `01_Menu_Installer.gs`: menu, installer, trigger and orchestration
-- `02_Gmail.gs`: Gmail retrieval, matching and classification
-- `03_Pipeline.gs`: pipeline updates and duplicate detection
-- `04_Scoring.gs`: acquisition scoring
-- `05_Drive.gs`: Drive folders and attachment storage
-- `06_Dashboard.gs`: weekly dashboard
-- `07_Drafts.gs`: approval-only reply suggestions
-- `08_Utilities.gs`: shared helpers
-- `09_Logging_Settings.gs`: logs, settings and schema checks
-- `99_Legacy_Unclassified.gs`: retained helper functions not yet assigned to a domain module
+The V2 core owns `Settings`, `Draft Queue`, and `Weekly Dashboard`. The unified workflow owns `S456 Settings`, `Action Queue`, and `Dashboard`. Running `installSprints456` migrates legacy unified settings and draft rows without deleting the original data.
+
+## Local setup
+
+1. Install Node.js 20 or later.
+2. Run `npm install`.
+3. Copy `.clasp.example.json` to `.clasp.json` and set the Apps Script project ID.
+4. Run `npm run validate`.
+5. Run `npm run push`.
+
+The backup command is cross-platform and writes timestamped copies to `backups/` before each push.
+
+## Apps Script setup
+
+Run these functions from the Apps Script editor:
+
+1. `installDealWatchAutomationV2`
+2. `installScore100Upgrade`
+3. `installSprints456`
+4. `createStandardInvestmentMemoTemplate`
+5. `runMSPDealWatchSystemCheck`
+6. `runMSPDealWatchSmokeTests`
+
+Refresh the spreadsheet after installation. Both `MSP CRM` and `MSP Deal Watch` menus should appear.
+
+## Validation
+
+Before deployment, run:
+
+```text
+npm run validate
+npm run backup
+```
+
+For the first live test, label one broker email with `DealWatch`, run `syncDealWatchGmail`, and inspect the pipeline, communications log, due-diligence register, and Drive files. A Gmail backlog is processed in stable pages across successive runs.

@@ -21,7 +21,12 @@ const REQUIRED_MODULES = [
   "06_Dashboard.gs",
   "07_Drafts.gs",
   "08_Utilities.gs",
-  "09_Logging_Settings.gs"
+  "09_Logging_Settings.gs",
+  "15_DealRepository.gs",
+  "17_Scoring100.gs",
+  "39_WorkflowOrchestrator.gs",
+  "51_DependencyCheck.gs",
+  "52_PublicCommands.gs"
 ];
 
 const REQUIRED_FUNCTIONS = [
@@ -31,7 +36,10 @@ const REQUIRED_FUNCTIONS = [
   "syncDealWatchGmail",
   "recalculateAllDealScores",
   "refreshDealWatchDashboard",
-  "flagPossibleDuplicates"
+  "flagPossibleDuplicates",
+  "checkSprint3DependenciesS456_",
+  "runMSPDealWatchSystemCheck",
+  "runMSPDealWatchSmokeTests"
 ];
 
 function validateJsonFile(file, requiredFields = []) {
@@ -209,17 +217,20 @@ if (missingFunctions.length) {
   missingFunctions.forEach(name => console.error(`  - ${name}`));
 }
 
-const claspResult = validateJsonFile(".clasp.json", ["scriptId"]);
-
-if (!claspResult.ok) {
-  failed = true;
-  console.error(`\n${claspResult.error}`);
-} else if (
-  String(claspResult.value.scriptId).includes("PASTE_") ||
-  String(claspResult.value.scriptId).trim().length < 20
-) {
-  failed = true;
-  console.error("\n.clasp.json does not contain a plausible Script ID.");
+if (!fs.existsSync(path.join(root, ".clasp.json"))) {
+  console.warn("\nWARNING: .clasp.json is not present; deployment commands are unavailable.");
+} else {
+  const claspResult = validateJsonFile(".clasp.json", ["scriptId"]);
+  if (!claspResult.ok) {
+    failed = true;
+    console.error(`\n${claspResult.error}`);
+  } else if (
+    String(claspResult.value.scriptId).includes("PASTE_") ||
+    String(claspResult.value.scriptId).trim().length < 20
+  ) {
+    failed = true;
+    console.error("\n.clasp.json does not contain a plausible Script ID.");
+  }
 }
 
 const manifestResult = validateJsonFile("appsscript.json");

@@ -7,11 +7,12 @@
     "status": "clasp status",
     "pull": "npm run backup && clasp pull",
     "validate": "node tools/validate-project.js",
-    "backup": "powershell -ExecutionPolicy Bypass -File tools/backup.ps1",
+    "test": "node tools/smoke-local.js",
+    "backup": "node tools/backup.js",
     "push": "npm run validate && npm run backup && clasp push",
     "deploy": "npm run push",
-   "open": "clasp open-script",
-    "logs": "clasp tail-logs --watch"
+    "open": "clasp open-script",
+    "logs": "clasp logs --watch"
   },
   "devDependencies": {
     "@google/clasp": "^3.0.0",

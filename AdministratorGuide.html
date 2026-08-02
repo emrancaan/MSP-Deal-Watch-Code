@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_blank">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { --blue:#1a73e8; --green:#188038; --ink:#202124; --muted:#5f6368; --line:#dadce0; --soft:#f8fafd; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); font:15px/1.55 Arial,sans-serif; }
+    header { padding:24px 30px 18px; color:#fff; background:linear-gradient(135deg,#174ea6,#5f6368); }
+    header h1 { margin:0 0 6px; font-size:28px; }
+    header p { margin:0; opacity:.92; }
+    nav { position:sticky; top:0; z-index:2; display:flex; gap:8px; padding:14px 30px; overflow:auto; background:#fff; border-bottom:1px solid var(--line); }
+    nav button { border:1px solid var(--line); border-radius:18px; padding:8px 14px; background:#fff; cursor:pointer; white-space:nowrap; }
+    nav button.active { color:#fff; border-color:var(--blue); background:var(--blue); }
+    main { padding:22px 30px 34px; }
+    section { display:none; max-width:950px; margin:auto; }
+    section.active { display:block; }
+    h2 { color:#174ea6; margin:0 0 12px; }
+    h3 { margin:23px 0 8px; }
+    li { margin:6px 0; }
+    code { padding:2px 5px; border-radius:4px; background:#f1f3f4; }
+    pre { padding:14px; overflow:auto; border-radius:8px; color:#e8eaed; background:#202124; }
+    .card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+    .card { padding:15px; border:1px solid var(--line); border-radius:10px; background:var(--soft); }
+    .safe { padding:14px 16px; border-left:5px solid var(--green); background:#e6f4ea; }
+    .path { font-weight:700; color:#174ea6; }
+    table { width:100%; border-collapse:collapse; margin:12px 0; }
+    th, td { padding:9px 10px; text-align:left; border:1px solid var(--line); vertical-align:top; }
+    th { background:#e8f0fe; }
+    footer { padding:14px 30px; color:var(--muted); text-align:center; border-top:1px solid var(--line); }
+    @media print { nav { display:none; } section { display:block !important; page-break-before:always; } section:first-of-type { page-break-before:auto; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MSP Deal Watch CRM</h1>
+    <p>Administrator guide for installation, deployment, and maintenance</p>
+  </header>
+  <nav aria-label="Guide sections">
+    <button class="active" data-tab="overview">Overview</button>
+    <button data-tab="deployment">Deployment</button>
+    <button data-tab="configuration">Configuration</button>
+    <button data-tab="validation">Validation</button>
+    <button data-tab="maintenance">Maintenance</button>
+  </nav>
+  <main>
+    <section id="overview" class="active">
+      <h2>System Overview</h2>
+      <p>The bound Google Apps Script CRM provides broker-email ingestion, opportunity scoring, due diligence, valuation, decision support, investment memos, and approval-only Gmail drafts.</p>
+      <div class="safe"><strong>Safety defaults:</strong> the project never sends email automatically. Gmail draft creation requires <code>Create Gmail Drafts = TRUE</code>, and stage automation requires <code>Auto Advance Pipeline = TRUE</code>.</div>
+      <h3>Project layout</h3>
+      <div class="card-grid">
+        <div class="card"><strong>00-09</strong><br>Version 2 core CRM</div>
+        <div class="card"><strong>10-19</strong><br>Broker ingestion and 100-point scoring</div>
+        <div class="card"><strong>20-35</strong><br>Due diligence and valuation engines</div>
+        <div class="card"><strong>36-53</strong><br>Unified workflow, installer, dashboards, health checks, documentation, and public commands</div>
+      </div>
+      <p>Legacy Sprint 3 code is retained under <code>docs/history/legacy-code/</code> and excluded from deployment.</p>
+    </section>
+
+    <section id="deployment">
+      <h2>Local and Apps Script Deployment</h2>
+      <h3>Local prerequisites</h3>
+      <ol>
+        <li>Install Node.js 20 or later.</li>
+        <li>Run <code>npm install</code>.</li>
+        <li>Copy <code>.clasp.example.json</code> to <code>.clasp.json</code> and add the Apps Script project ID.</li>
+        <li>Run <code>npm.cmd run validate</code>.</li>
+        <li>Run <code>npm.cmd run push</code>.</li>
+      </ol>
+      <h3>First Apps Script setup</h3>
+      <ol>
+        <li>Run <code>installDealWatchAutomationV2</code>.</li>
+        <li>Run <code>installScore100Upgrade</code>.</li>
+        <li>Run <code>installSprints456</code>.</li>
+        <li>Run <code>createStandardInvestmentMemoTemplate</code>.</li>
+        <li>Run <code>runMSPDealWatchSystemCheck</code>.</li>
+        <li>Run <code>runMSPDealWatchSmokeTests</code>.</li>
+        <li>Refresh the spreadsheet and confirm both custom menus appear.</li>
+      </ol>
+      <pre>npm.cmd run validate
+npm.cmd test
+npm.cmd run push</pre>
+    </section>
+
+    <section id="configuration">
+      <h2>Configuration and Sheet Ownership</h2>
+      <table>
+        <tr><th>Area</th><th>Owned sheets</th></tr>
+        <tr><td>Version 2 core</td><td>Settings, Draft Queue, Weekly Dashboard</td></tr>
+        <tr><td>Unified workflow</td><td>S456 Settings, Action Queue, Dashboard, Deal Analysis, DD Checklist, Timeline, logs</td></tr>
+      </table>
+      <h3>Important S456 settings</h3>
+      <ul>
+        <li><strong>Enable Scheduled Analysis</strong>: controls daily analysis.</li>
+        <li><strong>Analysis Hour</strong>: daily analysis hour, 0-23.</li>
+        <li><strong>Dashboard Refresh Hour</strong>: daily dashboard refresh hour.</li>
+        <li><strong>Create Gmail Drafts</strong>: keep FALSE unless processing approved actions.</li>
+        <li><strong>Auto Advance Pipeline</strong>: keep FALSE unless intentional.</li>
+        <li><strong>Email Signature Name</strong>: sender name used in generated drafts.</li>
+      </ul>
+      <h3>Triggers</h3>
+      <ul>
+        <li><code>runDealWatchV2</code> - every three hours.</li>
+        <li><code>runScheduledDealAnalysis</code> - daily.</li>
+        <li><code>refreshDealDecisionDashboard</code> - daily.</li>
+      </ul>
+    </section>
+
+    <section id="validation">
+      <h2>Validation and Acceptance</h2>
+      <h3>Local validation</h3>
+      <ul>
+        <li><code>npm.cmd run validate</code> checks syntax, modules, and duplicate declarations.</li>
+        <li><code>npm.cmd test</code> runs local smoke tests.</li>
+        <li><code>npm.cmd run backup</code> creates a timestamped local backup.</li>
+      </ul>
+      <h3>Live acceptance</h3>
+      <ol>
+        <li>Run the system check and confirm required results pass.</li>
+        <li>Label one test broker email <code>DealWatch</code> and run Gmail sync.</li>
+        <li>Verify the pipeline, communications, Drive files, and due-diligence register.</li>
+        <li>Analyse one complete deal and verify scores, valuation, analysis, checklist, and dashboard.</li>
+        <li>Create an investment memo and verify its Drive URL.</li>
+        <li>Approve a test action, create a Gmail draft, and verify that nothing is sent automatically.</li>
+      </ol>
+    </section>
+
+    <section id="maintenance">
+      <h2>Maintenance and Release Safety</h2>
+      <h3>Before each deployment</h3>
+      <ol>
+        <li>Review the intended changes.</li>
+        <li>Run validation and smoke tests.</li>
+        <li>Create a backup.</li>
+        <li>Push with clasp.</li>
+        <li>Refresh the spreadsheet and run the health check.</li>
+      </ol>
+      <h3>Operational rules</h3>
+      <ul>
+        <li>Do not rename sheet headings without updating schema aliases.</li>
+        <li>Do not enable automatic draft or stage actions without a copied-sheet test.</li>
+        <li>Review <strong>Automation Log</strong> after failures.</li>
+        <li>Use <span class="path">MSP Deal Watch &gt; Create Backup</span> before major spreadsheet changes.</li>
+        <li>Preserve legacy source only under the excluded history folder.</li>
+      </ul>
+      <p>The local backup command writes timestamped copies to <code>backups/</code> before each push.</p>
+    </section>
+  </main>
+  <footer>MSP Deal Watch CRM - Embedded Administrator Guide</footer>
+  <script>
+    document.querySelectorAll('nav button').forEach(button => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('nav button, main section').forEach(item => item.classList.remove('active'));
+        button.classList.add('active');
+        document.getElementById(button.dataset.tab).classList.add('active');
+        window.scrollTo(0, 0);
+      });
+    });
+  </script>
+</body>
+</html>

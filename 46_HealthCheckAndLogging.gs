@@ -16,9 +16,21 @@ function logS456_(fn, level, reference, message, details) {
   sheet.appendRow(row);
 }
 
+function notifyS456_(title, message) {
+  const notification = `${title}: ${message}`;
+  console.log(notification);
+  try {
+    const spreadsheet = SpreadsheetApp.getActive();
+    if (spreadsheet) spreadsheet.toast(String(message), String(title), 10);
+  } catch (error) {
+    console.log('Spreadsheet notification skipped: ' + error.message);
+  }
+}
+
 function runS456HealthCheck() {
   const results = [];
-  const requiredSheets = Object.keys(getS456SheetDefinitions_()).concat(['Settings']);
+  const requiredSheets = Object.keys(getS456SheetDefinitions_())
+    .concat([getS456SheetNames_().SETTINGS]);
   requiredSheets.forEach(name => {
     results.push({
       check: `Sheet: ${name}`,
@@ -44,10 +56,9 @@ function runS456HealthCheck() {
   });
 
   console.log(JSON.stringify(results, null, 2));
-  SpreadsheetApp.getUi().alert(
+  notifyS456_(
     'Health Check',
-    results.map(r => `${r.status}: ${r.check}`).join('\n'),
-    SpreadsheetApp.getUi().ButtonSet.OK
+    results.map(result => `${result.status}: ${result.check}`).join('\n')
   );
   return results;
 }

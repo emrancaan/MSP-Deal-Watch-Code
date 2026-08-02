@@ -174,6 +174,7 @@ function ensureSettings_() {
     ['Gmail Lookback Days', DW.DEFAULTS.GMAIL_LOOKBACK_DAYS, 'Initial Gmail lookback'],
     ['Max Threads Per Run', DW.DEFAULTS.MAX_THREADS_PER_RUN, 'Gmail processing limit'],
     ['Require Approval Before Reply', true, 'Never auto-send replies'],
+    ['Email Signature Name', DW.DEFAULTS.SIGNATURE_NAME, 'Name appended to generated drafts'],
     [
       'Owner-Operator Paragraph',
       'My intention is to become an owner-operator, working closely with the existing owner during an agreed transition period to ensure continuity for customers, employees and suppliers while accelerating future growth through operational improvements and AI-enabled service innovation.',
@@ -206,6 +207,7 @@ function getSettings_() {
     gmailLookbackDays: Number(map['Gmail Lookback Days'] || DW.DEFAULTS.GMAIL_LOOKBACK_DAYS),
     maxThreadsPerRun: Number(map['Max Threads Per Run'] || DW.DEFAULTS.MAX_THREADS_PER_RUN),
     requireApprovalBeforeReply: toBoolean_(map['Require Approval Before Reply'], true),
+    emailSignatureName: String(map['Email Signature Name'] || DW.DEFAULTS.SIGNATURE_NAME),
     ownerOperatorParagraph: String(map['Owner-Operator Paragraph'] || '')
   };
 }

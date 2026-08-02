@@ -15,6 +15,8 @@ function onOpen() {
     .addItem('Install / repair Version 2', 'installDealWatchAutomationV2')
     .addItem('Remove Version 2 triggers', 'removeDealWatchTriggers')
     .addToUi();
+
+  installS456Menu_();
 }
 
 function installDealWatchAutomationV2() {
@@ -33,21 +35,24 @@ function installDealWatchAutomationV2() {
       .everyHours(3)
       .create();
 
-    PropertiesService.getDocumentProperties().setProperties({
+    const properties = PropertiesService.getDocumentProperties();
+    properties.setProperties({
       DW_VERSION: DW.VERSION,
       DW_INSTALLED_AT: new Date().toISOString(),
       DW_LAST_GMAIL_SYNC_MS: String(Date.now() - 24 * 60 * 60 * 1000)
     }, false);
-
-    runDealWatchV2();
-    SpreadsheetApp.getActive().toast(
-      'Version 2 installed. Gmail sync runs every 3 hours.',
-      'MSP Deal Watch',
-      8
-    );
+    properties.deleteProperty('DW_GMAIL_SCAN_CUTOFF_MS');
+    properties.deleteProperty('DW_GMAIL_SCAN_OFFSET');
   } finally {
     lock.releaseLock();
   }
+
+  runDealWatchV2();
+  SpreadsheetApp.getActive().toast(
+    'Version 2 installed. Gmail sync runs every 3 hours.',
+    'MSP Deal Watch',
+    8
+  );
 }
 
 function removeDealWatchTriggers() {
@@ -81,7 +86,7 @@ function runDealWatchV2() {
     );
 
     SpreadsheetApp.getActive().toast(
-      `Processed ${stats.threads} thread(s), ${stats.messages} message(s), ${stats.attachments} attachment(s).`,
+      `Processed ${stats.threads} thread(s), ${stats.messages} message(s), ${stats.attachments} attachment(s).${stats.backlogPending ? ' Gmail backlog remains and will continue on the next run.' : ''}`,
       'MSP Deal Watch V2',
       8
     );

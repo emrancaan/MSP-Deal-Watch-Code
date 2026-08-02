@@ -1,3 +1,13 @@
-**/**
-!*.gs
+node_modules/**
+backup_original/**
+backups/**
+docs/**
+output/**
+tmp/**
+tools/**
+*.md
+*.txt
+*.ps1
+*.json
 !appsscript.json
+.clasp.example.json

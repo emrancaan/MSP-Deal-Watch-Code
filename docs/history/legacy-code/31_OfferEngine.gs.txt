@@ -1,0 +1,17 @@
+Archived Sprint 3 offer builder. Superseded by the unified investment memo and action-queue workflow.
+
+function buildOfferRecommendation_(valuation, preferences) {
+  preferences = preferences || {};
+  const headlineOffer = valuation.suggestedOffer;
+  const cashAtCompletion = preferences.sellerFinancePreferred ? headlineOffer * 0.55 : headlineOffer * 0.8;
+  const sellerFinance = preferences.sellerFinancePreferred ? headlineOffer * 0.3 : headlineOffer * 0.1;
+  const earnOut = preferences.earnOutPreferred ? headlineOffer * 0.15 : headlineOffer * 0.1;
+  return {
+    headlineOffer: Math.round(headlineOffer),
+    cashAtCompletion: Math.round(cashAtCompletion),
+    sellerFinance: Math.round(sellerFinance),
+    earnOut: Math.round(earnOut),
+    maximumPrice: valuation.maximumPrice,
+    walkAwayPrice: valuation.walkAwayPrice
+  };
+}

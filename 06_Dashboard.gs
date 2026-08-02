@@ -12,13 +12,17 @@ function refreshDealWatchDashboard() {
   const statuses = {};
 
   rows.forEach(row => {
-    const score = Number(valueByHeader_(row, header, 'Score / 100'));
+    const rawScore = valueByHeader_(row, header, 'Score / 100');
     const status = valueByHeader_(row, header, 'Current Status') || 'Unspecified';
     const country = valueByHeader_(row, header, 'Country') || 'Unspecified';
     const reply = normalize_(valueByHeader_(row, header, 'Reply Received'));
     const followUp = parseDate_(valueByHeader_(row, header, 'Next Follow-up'));
 
-    if (!Number.isNaN(score)) {
+    if (String(rawScore).trim() !== '') {
+      const score = Number(rawScore);
+      if (!Number.isFinite(score)) {
+        throw new Error(`Invalid Score / 100 value: ${rawScore}`);
+      }
       scored += 1;
       totalScore += score;
       if (score >= 80) high += 1;

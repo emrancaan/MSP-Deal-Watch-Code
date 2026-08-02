@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_blank">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { --blue:#1a73e8; --green:#188038; --ink:#202124; --muted:#5f6368; --line:#dadce0; --soft:#f8fafd; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); font:15px/1.55 Arial,sans-serif; background:#fff; }
+    header { padding:24px 30px 18px; color:#fff; background:linear-gradient(135deg,#0b57d0,#188038); }
+    header h1 { margin:0 0 6px; font-size:28px; }
+    header p { margin:0; opacity:.92; }
+    .safety { margin:18px 30px 0; padding:14px 16px; border-left:5px solid var(--green); background:#e6f4ea; }
+    nav { position:sticky; top:0; z-index:2; display:flex; gap:8px; padding:14px 30px; overflow:auto; background:#fff; border-bottom:1px solid var(--line); }
+    nav button { border:1px solid var(--line); border-radius:18px; padding:8px 14px; color:var(--ink); background:#fff; cursor:pointer; white-space:nowrap; }
+    nav button.active { color:#fff; border-color:var(--blue); background:var(--blue); }
+    main { padding:20px 30px 34px; }
+    section { display:none; max-width:950px; margin:auto; }
+    section.active { display:block; }
+    h2 { color:#0b57d0; margin:0 0 12px; }
+    h3 { margin:24px 0 8px; }
+    ol, ul { padding-left:24px; }
+    li { margin:6px 0; }
+    .card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; }
+    .card { padding:15px; border:1px solid var(--line); border-radius:10px; background:var(--soft); }
+    .path { font-weight:700; color:#0b57d0; }
+    code { padding:2px 5px; border-radius:4px; background:#f1f3f4; }
+    table { width:100%; border-collapse:collapse; margin:12px 0; }
+    th, td { padding:9px 10px; text-align:left; border:1px solid var(--line); vertical-align:top; }
+    th { background:#e8f0fe; }
+    .warning { padding:12px 14px; border-radius:8px; background:#fef7e0; }
+    footer { padding:14px 30px; color:var(--muted); text-align:center; border-top:1px solid var(--line); }
+    @media print { nav { display:none; } section { display:block !important; page-break-before:always; } section:first-of-type { page-break-before:auto; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MSP Deal Watch CRM</h1>
+    <p>Simplified user manual for daily deal management</p>
+  </header>
+  <div class="safety"><strong>Email safety:</strong> the system never sends email automatically. It creates Gmail drafts only after approval, and a user must still send each message manually.</div>
+  <nav aria-label="Manual sections">
+    <button class="active" data-tab="start">Getting Started</button>
+    <button data-tab="deals">Deals</button>
+    <button data-tab="dd">DD &amp; Memos</button>
+    <button data-tab="email">Email &amp; Safety</button>
+    <button data-tab="problems">Troubleshooting</button>
+  </nav>
+  <main>
+    <section id="start" class="active">
+      <h2>Getting Started</h2>
+      <div class="card-grid">
+        <div class="card"><strong>MSP CRM</strong><br>Imports broker emails, updates pipeline records, scores deals, finds duplicates, and refreshes the weekly dashboard.</div>
+        <div class="card"><strong>MSP Deal Watch</strong><br>Runs detailed analysis, manages due diligence, creates memos, processes approved drafts, checks health, and creates backups.</div>
+      </div>
+      <h3>Start each session</h3>
+      <ol>
+        <li>Open the MSP Deal Watch Google Sheet and wait for both menus to appear.</li>
+        <li>Select <span class="path">MSP Deal Watch &gt; Run Health Check</span>.</li>
+        <li>Confirm the required checks show <code>PASS</code>. The memo template may show <code>OPTIONAL</code>.</li>
+      </ol>
+      <h3>Add a deal from Gmail</h3>
+      <ol>
+        <li>Apply the Gmail label <code>DealWatch</code> to the broker email or conversation.</li>
+        <li>Select <span class="path">MSP CRM &gt; Sync Gmail only</span>.</li>
+        <li>Check <strong>Deal Pipeline</strong>, <strong>Communications</strong>, <strong>Due Diligence</strong>, and the Drive folder <strong>MSP Deal Watch Documents</strong>.</li>
+      </ol>
+      <p>The normal CRM sync runs every three hours. A large backlog may take more than one run.</p>
+    </section>
+
+    <section id="deals">
+      <h2>Review and Analyse Deals</h2>
+      <h3>Required analysis fields</h3>
+      <ul>
+        <li>Company name or reference</li>
+        <li><strong>Score /100</strong></li>
+        <li><strong>Turnover</strong> or <strong>Revenue</strong></li>
+        <li><strong>EBITDA</strong></li>
+        <li><strong>Recurring Revenue %</strong></li>
+      </ul>
+      <p>Enter percentages as <code>75%</code> or <code>75</code>. Do not enter recurring revenue below 0 or above 100. Do not rename or delete sheet headings.</p>
+      <h3>Analyse one deal</h3>
+      <ol>
+        <li>Open <strong>Deal Pipeline</strong> and click any cell in the deal row.</li>
+        <li>Select <span class="path">MSP Deal Watch &gt; Analyse Selected Deal</span>.</li>
+        <li>Review <strong>Deal Analysis</strong>, <strong>DD Checklist</strong>, <strong>Deal Timeline</strong>, and <strong>Dashboard</strong>.</li>
+      </ol>
+      <h3>Analyse all deals</h3>
+      <p>Select <span class="path">MSP Deal Watch &gt; Analyse All Deals</span>. A large pipeline may continue automatically in a later run.</p>
+      <h3>Dashboards and scoring</h3>
+      <ul>
+        <li><span class="path">MSP CRM &gt; Refresh dashboard</span> updates the weekly CRM summary.</li>
+        <li><span class="path">MSP Deal Watch &gt; Refresh Decision Dashboard</span> updates decision metrics.</li>
+        <li><span class="path">MSP CRM &gt; Recalculate deal scores</span> updates scores.</li>
+        <li><span class="path">MSP CRM &gt; Find possible duplicates</span> flags similar opportunities for manual review.</li>
+      </ul>
+    </section>
+
+    <section id="dd">
+      <h2>Due Diligence and Investment Memos</h2>
+      <h3>Update the DD Checklist</h3>
+      <ol>
+        <li>Find the company or reference in <strong>DD Checklist</strong>.</li>
+        <li>Update the status, owner, due date, Drive URL, and notes.</li>
+        <li>Use statuses such as <code>Requested</code>, <code>Received</code>, <code>Under Review</code>, <code>Approved</code>, or <code>Not Applicable</code>.</li>
+        <li>Re-run the selected deal analysis after important updates.</li>
+      </ol>
+      <h3>Create an investment memo</h3>
+      <ol>
+        <li>Complete the available financial and due-diligence information.</li>
+        <li>Click the deal row in <strong>Deal Pipeline</strong>.</li>
+        <li>Select <span class="path">MSP Deal Watch &gt; Create Memo for Selected Deal</span>.</li>
+        <li>Open the <strong>Investment Memo URL</strong> written to the pipeline.</li>
+        <li>Review and edit the Google Doc before sharing.</li>
+      </ol>
+    </section>
+
+    <section id="email">
+      <h2>Email Drafts, Safety, and Backups</h2>
+      <h3>Process an approved draft</h3>
+      <ol>
+        <li>Open <strong>Action Queue</strong> and review the recipient, subject, and full message.</li>
+        <li>Enter the approver's name and change the status to <code>Approved</code>.</li>
+        <li>Temporarily set <strong>Create Gmail Drafts</strong> to <code>TRUE</code> in <strong>S456 Settings</strong>.</li>
+        <li>Select <span class="path">MSP Deal Watch &gt; Process Approved Drafts</span>.</li>
+        <li>Open Gmail Drafts, review again, and send manually.</li>
+        <li>Return <strong>Create Gmail Drafts</strong> to <code>FALSE</code> when finished.</li>
+      </ol>
+      <div class="warning"><strong>Keep safe defaults:</strong> <code>Create Gmail Drafts = FALSE</code> and <code>Auto Advance Pipeline = FALSE</code> unless you intentionally need those features.</div>
+      <h3>Create a backup</h3>
+      <ol>
+        <li>Select <span class="path">MSP Deal Watch &gt; Create Backup</span>.</li>
+        <li>Confirm the timestamped copy appears in the Drive <strong>Backups</strong> folder.</li>
+      </ol>
+      <p>Automated scores, valuations, recommendations, and memos require human review and appropriate professional advice.</p>
+    </section>
+
+    <section id="problems">
+      <h2>Troubleshooting and Routine</h2>
+      <table>
+        <tr><th>Problem</th><th>Action</th></tr>
+        <tr><td>Menus are missing</td><td>Refresh the spreadsheet, or close and reopen it.</td></tr>
+        <tr><td>Required data is missing</td><td>Complete Score /100, revenue, EBITDA, and recurring revenue, then analyse again.</td></tr>
+        <tr><td>Email was not imported</td><td>Confirm the <code>DealWatch</code> label, then run <strong>Sync Gmail only</strong>.</td></tr>
+        <tr><td>No Gmail draft was created</td><td>Confirm status is Approved, recipient is present, and Create Gmail Drafts is TRUE.</td></tr>
+        <tr><td>Permissions error</td><td>Ask the Google Workspace owner to run the action and approve access.</td></tr>
+        <tr><td>Results look old</td><td>Run the analysis again and refresh the relevant dashboard.</td></tr>
+      </table>
+      <h3>Daily routine</h3>
+      <p>Label new broker conversations, review imported deals, complete financial information, analyse priority deals, update DD statuses, and review the Action Queue.</p>
+      <h3>Weekly routine</h3>
+      <p>Recalculate scores, check duplicates, refresh dashboards, review overdue DD items, run the health check, and create a backup before major changes.</p>
+    </section>
+  </main>
+  <footer>MSP Deal Watch CRM - Embedded User Manual</footer>
+  <script>
+    document.querySelectorAll('nav button').forEach(button => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('nav button, main section').forEach(item => item.classList.remove('active'));
+        button.classList.add('active');
+        document.getElementById(button.dataset.tab).classList.add('active');
+        window.scrollTo(0, 0);
+      });
+    });
+  </script>
+</body>
+</html>

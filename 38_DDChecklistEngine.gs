@@ -34,18 +34,24 @@ function getStandardDDChecklistS456_() {
 function ensureChecklistForDeal_(deal) {
   const sheet = getOrCreateSheetS456_('DD Checklist');
   const headers = getHeaderMapS456_(sheet);
+  requireHeadersS456_(headers, [
+    'Date Created', 'Company', 'Reference', 'Category',
+    'Document / Check', 'Status', 'Last Updated'
+  ], 'DD Checklist');
   const reference = deal.reference || deal.company;
   if (!reference) throw new Error('Deal reference or company is required.');
 
-  const existing = sheet.getLastRow() > 1
-    ? sheet.getRange(2, headers['Reference'], sheet.getLastRow() - 1, 1)
-        .getValues().flat().map(String)
+  const existingRows = sheet.getLastRow() > 1
+    ? sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues()
     : [];
+  const existingKeys = new Set(existingRows.map(row =>
+    `${String(row[headers['Reference'] - 1])}|${String(row[headers['Document / Check'] - 1])}`
+  ));
 
   const checklist = getStandardDDChecklistS456_();
+  const rowsToAppend = [];
   checklist.forEach(([category, item]) => {
-    if (existing.includes(String(reference)) &&
-        checklistItemExistsS456_(sheet, headers, reference, item)) return;
+    if (existingKeys.has(`${String(reference)}|${String(item)}`)) return;
 
     const row = new Array(sheet.getLastColumn()).fill('');
     row[headers['Date Created'] - 1] = new Date();
@@ -55,54 +61,65 @@ function ensureChecklistForDeal_(deal) {
     row[headers['Document / Check'] - 1] = item;
     row[headers['Status'] - 1] = 'Missing';
     row[headers['Last Updated'] - 1] = new Date();
-    sheet.appendRow(row);
+    rowsToAppend.push(row);
   });
 
-  return buildMissingDocumentsChecklist_(deal);
-}
+  if (rowsToAppend.length) {
+    sheet.getRange(
+      sheet.getLastRow() + 1,
+      1,
+      rowsToAppend.length,
+      sheet.getLastColumn()
+    ).setValues(rowsToAppend);
+  }
 
-function checklistItemExistsS456_(sheet, headers, reference, item) {
-  if (sheet.getLastRow() < 2) return false;
-  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn())
-    .getValues();
-  return rows.some(row =>
-    String(row[headers['Reference'] - 1]) === String(reference) &&
-    String(row[headers['Document / Check'] - 1]) === String(item)
+  return summarizeChecklistRowsS456_(
+    existingRows.concat(rowsToAppend),
+    headers,
+    reference
   );
 }
 
 function buildMissingDocumentsChecklist_(deal) {
-  const sheet = getOrCreateSheetS456_('DD Checklist');
-  if (sheet.getLastRow() < 2) return [];
-  const headers = getHeaderMapS456_(sheet);
-  const reference = deal.reference || deal.company;
-  const rows = sheet.getRange(2,1,sheet.getLastRow()-1,sheet.getLastColumn()).getValues();
+  return readChecklistSummaryS456_(deal).missing;
+}
 
-  return rows
-    .filter(row =>
-      String(row[headers['Reference'] - 1]) === String(reference) &&
-      ['Missing','Requested'].includes(String(row[headers['Status'] - 1]))
-    )
+function calculateDDCompletionS456_(deal) {
+  return readChecklistSummaryS456_(deal).completion;
+}
+
+function readChecklistSummaryS456_(deal) {
+  const sheet = getOrCreateSheetS456_('DD Checklist');
+  if (sheet.getLastRow() < 2) return { missing: [], completion: 0 };
+  const headers = getHeaderMapS456_(sheet);
+  requireHeadersS456_(headers, [
+    'Reference', 'Category', 'Document / Check', 'Status'
+  ], 'DD Checklist');
+  const reference = deal.reference || deal.company;
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  return summarizeChecklistRowsS456_(rows, headers, reference);
+}
+
+function summarizeChecklistRowsS456_(rows, headers, reference) {
+  const dealRows = rows.filter(row =>
+    String(row[headers['Reference'] - 1]) === String(reference)
+  );
+  const missing = dealRows
+    .filter(row => ['Missing', 'Requested'].includes(String(row[headers['Status'] - 1])))
     .map(row => ({
       category: row[headers['Category'] - 1],
       item: row[headers['Document / Check'] - 1],
       status: row[headers['Status'] - 1]
     }));
-}
 
-function calculateDDCompletionS456_(deal) {
-  const sheet = getOrCreateSheetS456_('DD Checklist');
-  if (sheet.getLastRow() < 2) return 0;
-  const headers = getHeaderMapS456_(sheet);
-  const reference = deal.reference || deal.company;
-  const rows = sheet.getRange(2,1,sheet.getLastRow()-1,sheet.getLastColumn()).getValues()
-    .filter(row => String(row[headers['Reference'] - 1]) === String(reference));
-
-  if (!rows.length) return 0;
-  const complete = rows.filter(row =>
+  if (!dealRows.length) return { missing, completion: 0 };
+  const complete = dealRows.filter(row =>
     ['Received','Under Review','Approved','Not Applicable'].includes(
       String(row[headers['Status'] - 1])
     )
   ).length;
-  return Math.round(complete / rows.length * 100);
+  return {
+    missing,
+    completion: Math.round(complete / dealRows.length * 100)
+  };
 }

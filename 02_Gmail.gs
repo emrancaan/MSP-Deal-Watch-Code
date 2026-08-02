@@ -1,7 +1,6 @@
 /**
  * MSP Deal Watch CRM V2 — 02_Gmail.gs
- * Gmail synchronisation, message classification, matching,
- * and controlled Sprint 1 broker-opportunity ingestion.
+ * Modularised from the tested Version 2 source.
  */
 
 function syncDealWatchGmail() {
@@ -14,86 +13,47 @@ function syncDealWatchGmail() {
     props.getProperty('DW_LAST_GMAIL_SYNC_MS') ||
     (Date.now() - cfg.gmailLookbackDays * 86400000)
   );
-
-  const afterDate = Utilities.formatDate(
-    new Date(lastSyncMs - 3600000),
-    DW.TZ,
-    'yyyy/MM/dd'
+  const scanCutoffMs = Number(
+    props.getProperty('DW_GMAIL_SCAN_CUTOFF_MS') || Date.now()
   );
-
-  const query = `label:${escapeGmailQuery_(cfg.gmailLabel)} after:${afterDate}`;
-  const threads = GmailApp.search(query, 0, cfg.maxThreadsPerRun);
+  const scanOffset = Number(props.getProperty('DW_GMAIL_SCAN_OFFSET') || 0);
+  const maxThreads = Math.max(1, cfg.maxThreadsPerRun);
+  const afterSeconds = Math.floor((lastSyncMs - 3600000) / 1000);
+  const beforeSeconds = Math.ceil(scanCutoffMs / 1000);
+  const query = [
+    `label:${escapeGmailQuery_(cfg.gmailLabel)}`,
+    `after:${afterSeconds}`,
+    `before:${beforeSeconds}`
+  ].join(' ');
+  const threads = GmailApp.search(query, scanOffset, maxThreads);
 
   let messageCount = 0;
   let attachmentCount = 0;
-  let opportunityCreatedCount = 0;
-  let opportunityUpdatedCount = 0;
-  let newestMessageMs = lastSyncMs;
 
   threads.forEach(thread => {
     thread.getMessages().forEach(message => {
       const messageMs = message.getDate().getTime();
-
-      if (messageMs <= lastSyncMs) return;
+      if (messageMs <= lastSyncMs || messageMs >= scanCutoffMs) return;
 
       const messageId = message.getId();
+      if (communicationExists_(messageId)) return;
 
-      if (communicationExists_(messageId)) {
-        newestMessageMs = Math.max(newestMessageMs, messageMs);
-        return;
-      }
-
-      const direction = isFromCurrentUser_(message)
-        ? 'Outgoing'
-        : 'Incoming';
-
+      const direction = isFromCurrentUser_(message) ? 'Outgoing' : 'Incoming';
       const subject = cleanText_(message.getSubject());
       const plainBody = cleanText_(message.getPlainBody()).slice(0, 12000);
       const sender = cleanText_(message.getFrom());
       const recipients = cleanText_(
-        [message.getTo(), message.getCc()]
-          .filter(Boolean)
-          .join(', ')
+        [message.getTo(), message.getCc()].filter(Boolean).join(', ')
       );
 
-      /*
-       * Sprint 1 broker ingestion:
-       * Runs only for incoming messages that appear to describe an
-       * acquisition opportunity. It first attempts to match an existing
-       * pipeline row. If no strong match exists, it parses and creates
-       * a new opportunity.
-       */
-      let ingestion = null;
-
-      if (
-        direction === 'Incoming' &&
-        isLikelyOpportunityEmail_(subject, plainBody)
-      ) {
-        try {
-          ingestion = ingestOpportunityEmail_(message);
-
-          if (ingestion.created) opportunityCreatedCount += 1;
-          if (ingestion.updated) opportunityUpdatedCount += 1;
-        } catch (error) {
-          logBrokerIngestionError_(message, error);
-        }
-      }
-
-      const match = ingestion && ingestion.deal
-        ? matchFromIngestionResult_(ingestion)
-        : matchMessageToOpportunity_(
-            subject,
-            plainBody,
-            sender,
-            recipients
-          );
-
-      const classification = classifyMessage_(
+      const match = matchMessageToOpportunity_(
         subject,
         plainBody,
-        message
+        sender,
+        recipients
       );
 
+      const classification = classifyMessage_(subject, plainBody, message);
       const savedFiles = cfg.saveAttachments
         ? saveSupportedAttachments_(message, match, cfg)
         : [];
@@ -105,26 +65,14 @@ function syncDealWatchGmail() {
         timestamp: message.getDate(),
         direction,
         company: match.company || '',
-        contact: direction === 'Incoming'
-          ? sender
-          : recipients,
+        contact: direction === 'Incoming' ? sender : recipients,
         subject,
-        summary: summariseMessage_(
-          plainBody,
-          classification
-        ),
+        summary: summariseMessage_(plainBody, classification),
         messageId,
         threadId: thread.getId(),
         pipelineRef: match.ref || '',
-        classification: ingestion
-          ? buildIngestionClassification_(
-              classification,
-              ingestion
-            )
-          : classification.type,
-        attachmentLinks: savedFiles
-          .map(file => file.url)
-          .join('\n')
+        classification: classification.type,
+        attachmentLinks: savedFiles.map(file => file.url).join('\n')
       });
 
       if (match.row) {
@@ -137,135 +85,68 @@ function syncDealWatchGmail() {
         );
       }
 
-      savedFiles.forEach(file => {
-        logDueDiligenceDocument_(
-          match,
-          file,
-          message.getDate(),
-          classification
-        );
-      });
-
       if (
         direction === 'Incoming' &&
         cfg.requireApprovalBeforeReply &&
         classification.requiresReply
       ) {
-        createDraftQueueItem_(
-          match,
-          message,
-          classification
-        );
+        createDraftQueueItem_(match, message, classification);
       }
 
-      newestMessageMs = Math.max(
-        newestMessageMs,
-        messageMs
-      );
     });
   });
 
-  props.setProperty(
-    'DW_LAST_GMAIL_SYNC_MS',
-    String(newestMessageMs)
+  const checkpoint = getNextGmailSyncCheckpoint_(
+    lastSyncMs,
+    scanCutoffMs,
+    scanOffset,
+    threads.length,
+    maxThreads
   );
+  if (checkpoint.backlogPending) {
+    props.setProperty('DW_GMAIL_SCAN_CUTOFF_MS', String(checkpoint.scanCutoffMs));
+    props.setProperty('DW_GMAIL_SCAN_OFFSET', String(checkpoint.scanOffset));
+  } else {
+    props.setProperty('DW_LAST_GMAIL_SYNC_MS', String(checkpoint.lastSyncMs));
+    props.deleteProperty('DW_GMAIL_SCAN_CUTOFF_MS');
+    props.deleteProperty('DW_GMAIL_SCAN_OFFSET');
+  }
 
   return {
     threads: threads.length,
     messages: messageCount,
     attachments: attachmentCount,
-    opportunitiesCreated: opportunityCreatedCount,
-    opportunitiesUpdated: opportunityUpdatedCount,
-    label: label.getName()
+    label: label.getName(),
+    backlogPending: checkpoint.backlogPending
   };
 }
 
-function matchFromIngestionResult_(ingestion) {
-  if (!ingestion || !ingestion.deal) return {};
-
-  let row = ingestion.row || null;
-
-  if (!row && ingestion.duplicate && ingestion.duplicate.row) {
-    row = ingestion.duplicate.row;
-  }
-
-  if (!row) {
-    row = findPipelineRowByCompanyOrRef_(
-      ingestion.deal.company,
-      ingestion.deal.reference
-    );
-  }
-
+function getNextGmailSyncCheckpoint_(
+  lastSyncMs,
+  scanCutoffMs,
+  scanOffset,
+  threadCount,
+  maxThreads
+) {
+  const backlogPending = threadCount === maxThreads;
   return {
-    row: row || null,
-    company: ingestion.deal.company || '',
-    ref:
-      ingestion.deal.reference ||
-      ingestion.deal.listingUrl ||
-      ''
+    backlogPending,
+    lastSyncMs: backlogPending ? lastSyncMs : scanCutoffMs,
+    scanCutoffMs: backlogPending ? scanCutoffMs : null,
+    scanOffset: backlogPending ? scanOffset + threadCount : 0
   };
-}
-
-function buildIngestionClassification_(classification, ingestion) {
-  const parts = [classification.type];
-
-  if (ingestion.created) {
-    parts.push('New opportunity created');
-  } else if (ingestion.updated) {
-    parts.push('Existing opportunity updated');
-  } else if (ingestion.duplicate) {
-    parts.push('Potential duplicate');
-  }
-
-  if (
-    ingestion.deal &&
-    ingestion.deal.parserName
-  ) {
-    parts.push(
-      `Parser: ${ingestion.deal.parserName}`
-    );
-  }
-
-  return parts.join(' | ');
-}
-
-function logBrokerIngestionError_(message, error) {
-  logCommunication_({
-    timestamp: new Date(),
-    direction: 'System',
-    company: '',
-    contact: message.getFrom(),
-    subject: 'Broker opportunity ingestion error',
-    summary:
-      `${error.name || 'Error'}: ` +
-      `${error.message || error}`,
-    messageId: message.getId(),
-    threadId: message.getThread().getId(),
-    pipelineRef: '',
-    classification: 'Broker ingestion error',
-    attachmentLinks: ''
-  });
 }
 
 function classifyMessage_(subject, body, message) {
   const text = `${subject}\n${body}`.toLowerCase();
-
   const attachments = message.getAttachments({
     includeInlineImages: false,
     includeAttachments: true
   });
 
-  const hasPdf = attachments.some(
-    attachment =>
-      attachment.getContentType() ===
-      'application/pdf'
-  );
-
-  const hasDocument = attachments.some(
-    attachment =>
-      DW.SUPPORTED_ATTACHMENT_TYPES.includes(
-        attachment.getContentType()
-      )
+  const hasPdf = attachments.some(a => a.getContentType() === 'application/pdf');
+  const hasDocument = attachments.some(a =>
+    DW.SUPPORTED_ATTACHMENT_TYPES.includes(a.getContentType())
   );
 
   const rules = [
@@ -285,11 +166,7 @@ function classifyMessage_(subject, body, message) {
       type: 'NDA request',
       status: 'NDA requested',
       requiresReply: true,
-      patterns: [
-        /\bnda\b/,
-        /non[- ]disclosure/,
-        /confidentiality agreement/
-      ]
+      patterns: [/\bnda\b/, /non[- ]disclosure/, /confidentiality agreement/]
     },
     {
       type: 'NDA completed',
@@ -341,20 +218,12 @@ function classifyMessage_(subject, body, message) {
       type: 'Seller response',
       status: 'Reply received — review required',
       requiresReply: true,
-      patterns: [
-        /thank you for your interest/,
-        /further information/,
-        /your enquiry/
-      ]
+      patterns: [/thank you for your interest/, /further information/, /your enquiry/]
     }
   ];
 
   for (const rule of rules) {
-    if (
-      rule.patterns.some(
-        pattern => pattern.test(text)
-      )
-    ) {
+    if (rule.patterns.some(pattern => pattern.test(text))) {
       return {
         type: rule.type,
         status: rule.status,
@@ -367,8 +236,7 @@ function classifyMessage_(subject, body, message) {
   if (hasPdf) {
     return {
       type: 'Document received',
-      status:
-        'Document received — review required',
+      status: 'Document received — review required',
       requiresReply: true,
       hasDocument: true
     };
@@ -376,88 +244,41 @@ function classifyMessage_(subject, body, message) {
 
   return {
     type: 'General correspondence',
-    status:
-      'Reply received — review required',
+    status: 'Reply received — review required',
     requiresReply: true,
     hasDocument
   };
 }
 
-function matchMessageToOpportunity_(
-  subject,
-  body,
-  sender,
-  recipients
-) {
+function matchMessageToOpportunity_(subject, body, sender, recipients) {
   const sheet = getSheet_(DW.SHEETS.PIPELINE);
-  const values =
-    sheet.getDataRange().getDisplayValues();
-
+  const values = sheet.getDataRange().getDisplayValues();
   if (values.length < 2) return {};
 
   const header = headerMap_(values[0]);
-  const text = normalize_(
-    `${subject} ${body} ${sender} ${recipients}`
-  );
+  const text = normalize_(`${subject} ${body} ${sender} ${recipients}`);
 
   let best = null;
 
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
-
-    const company = valueByHeader_(
-      row,
-      header,
-      'Company / Opportunity'
-    );
-
-    const broker = valueByHeader_(
-      row,
-      header,
-      'Broker / Contact'
-    );
-
-    const ref = valueByHeader_(
-      row,
-      header,
-      'Listing Ref / URL'
-    );
+    const company = valueByHeader_(row, header, 'Company / Opportunity');
+    const broker = valueByHeader_(row, header, 'Broker / Contact');
+    const ref = valueByHeader_(row, header, 'Listing Ref / URL');
 
     let score = 0;
-
     const companyKey = normalize_(company);
     const brokerKey = normalize_(broker);
     const refKey = normalize_(ref);
 
-    if (
-      companyKey.length >= 5 &&
-      text.includes(companyKey)
-    ) {
-      score += 8;
-    }
-
-    if (
-      brokerKey.length >= 5 &&
-      text.includes(brokerKey)
-    ) {
-      score += 4;
-    }
+    if (companyKey.length >= 5 && text.includes(companyKey)) score += 8;
+    if (brokerKey.length >= 5 && text.includes(brokerKey)) score += 4;
 
     const refTokens = refKey
       .split(' ')
-      .filter(
-        token =>
-          token.length >= 5 &&
-          /\d/.test(token)
-      );
+      .filter(token => token.length >= 5 && /\d/.test(token));
 
-    if (
-      refTokens.some(
-        token => text.includes(token)
-      )
-    ) {
-      score += 10;
-    }
+    if (refTokens.some(token => text.includes(token))) score += 10;
 
     if (!best || score > best.score) {
       best = {
@@ -469,58 +290,27 @@ function matchMessageToOpportunity_(
     }
   }
 
-  if (best && best.score >= 4) {
-    return best;
-  }
+  if (best && best.score >= 4) return best;
 
-  const contactMatch =
-    matchViaContacts_(sender, recipients);
-
+  const contactMatch = matchViaContacts_(sender, recipients);
   return contactMatch || {};
 }
 
 function matchViaContacts_(sender, recipients) {
   const sheet = getSheet_(DW.SHEETS.CONTACTS);
-  const values =
-    sheet.getDataRange().getDisplayValues();
-
+  const values = sheet.getDataRange().getDisplayValues();
   if (values.length < 2) return null;
 
   const header = headerMap_(values[0]);
-  const messageEmails =
-    extractEmails_(`${sender},${recipients}`);
+  const messageEmails = extractEmails_(`${sender},${recipients}`);
 
   for (let i = 1; i < values.length; i++) {
-    const email = valueByHeader_(
-      values[i],
-      header,
-      'Email'
-    ).toLowerCase();
+    const email = valueByHeader_(values[i], header, 'Email').toLowerCase();
+    if (!email || !messageEmails.includes(email)) continue;
 
-    if (
-      !email ||
-      !messageEmails.includes(email)
-    ) {
-      continue;
-    }
-
-    const company = valueByHeader_(
-      values[i],
-      header,
-      'Company'
-    );
-
-    const ref = valueByHeader_(
-      values[i],
-      header,
-      'Deal Pipeline Row / Ref'
-    );
-
-    const pipelineRow =
-      findPipelineRowByCompanyOrRef_(
-        company,
-        ref
-      );
+    const company = valueByHeader_(values[i], header, 'Company');
+    const ref = valueByHeader_(values[i], header, 'Deal Pipeline Row / Ref');
+    const pipelineRow = findPipelineRowByCompanyOrRef_(company, ref);
 
     if (pipelineRow) {
       return {
@@ -530,49 +320,30 @@ function matchViaContacts_(sender, recipients) {
       };
     }
   }
-
   return null;
 }
 
-function getOrCreateLabel_(name) {
-  return (
-    GmailApp.getUserLabelByName(name) ||
-    GmailApp.createLabel(name)
-  );
-}
-
 function isFromCurrentUser_(message) {
-  const me = Session
-    .getActiveUser()
-    .getEmail()
-    .toLowerCase();
-
-  return extractEmails_(
-    message.getFrom()
-  ).includes(me);
+  const me = Session.getActiveUser().getEmail().toLowerCase();
+  return extractEmails_(message.getFrom()).includes(me);
 }
 
 function extractEmails_(text) {
-  return [
-    ...new Set(
-      String(text || '')
-        .toLowerCase()
-        .match(
-          /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g
-        ) || []
-    )
-  ];
+  return [...new Set(
+    String(text || '')
+      .toLowerCase()
+      .match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g) || []
+  )];
 }
 
 function extractSenderName_(from) {
-  const name = String(from || '')
-    .replace(/<[^>]+>/g, '')
-    .replace(/["']/g, '')
-    .trim();
-
+  const name = String(from || '').replace(/<[^>]+>/g, '').replace(/["']/g, '').trim();
   if (!name || name.includes('@')) return '';
-
   return name.split(/\s+/)[0];
+}
+
+function getOrCreateLabel_(name) {
+  return GmailApp.getUserLabelByName(name) || GmailApp.createLabel(name);
 }
 
 function escapeGmailQuery_(value) {
